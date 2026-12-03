@@ -15,6 +15,7 @@ import {
   touches,
   type Part,
 } from "@/lib/lessons/sceneChecks";
+import { drawnDots, turnedFigure, turnedLabel, turnedSteps, templateHeight, templateWidth, type TurnedTemplate } from "@/lib/lessons/turnedParts";
 import type { CheckResult, FigurePart, GhostPart, Lesson, LessonChoice, LessonScene, LessonStep, StepCheck } from "@/lib/lessons/types";
 
 /*
@@ -108,15 +109,19 @@ function findFeet(scene: LessonScene) {
     && between(part.w, inches(0.5), inches(1.5)) && between(part.d, inches(0.5), inches(2.25)) && between(part.h, inches(0.25), inches(2.25)));
 }
 
-/** Legs: upright posts standing on the feet. */
+/** Legs: upright posts standing on the feet, or turned legs (boot and leg in one) standing on the base. */
 function findLegs(scene: LessonScene) {
   const base = findBase(scene);
   const floor = base ? base.box.maxY : 0;
-  return solids(scene).filter((part) => !tilted(part)
-    && part.box.minY >= floor + inches(0.2) && part.box.minY <= inches(2.5)
-    && between(part.h, inches(1), inches(3.5)) && between(part.w, inches(0.4), inches(1.15)) && between(part.d, inches(0.4), inches(1.15)))
+  return solids(scene).filter((part) => !tilted(part) && (
+    (part.box.minY >= floor + inches(0.2) && part.box.minY <= inches(2.5)
+      && between(part.h, inches(1), inches(3.5)) && between(part.w, inches(0.4), inches(1.15)) && between(part.d, inches(0.4), inches(1.15)))
+    || (turnedLeg(part) && Math.abs(part.box.minY - floor) <= inches(0.15))))
     .sort((a, b) => a.cx - b.cx);
 }
+
+/** A turned leg: a vase about leg-sized, boot and leg in one piece. */
+const turnedLeg = (part: Part) => part.kind === "vase" && between(part.h, inches(2), inches(3.5)) && between(part.w, inches(0.5), inches(1.5));
 
 /** The body (the jacket): the biggest tall part. */
 function findBody(scene: LessonScene) {
@@ -316,7 +321,7 @@ const welcome: LessonStep[] = [
   {
     id: "plan",
     title: "Your choices",
-    body: "You'll build your nutcracker from simple shapes, from the bottom up, choosing as you go:\n\nBase: a round, square or stepped stand.\n\nLegs: boots or shoes, with legs on top.\n\nBody: a straight jacket, a box jacket or a flared coat.\n\nPeg joints: pegs and holes that hold the pieces together.\n\nHead and face: eyes, nose, mustache, and a mouth with teeth.\n\nHair: modelled hair, a beard, a pocket for fur, or grooves for a 3D pen.\n\nHat: a soldier's hat, a helmet or a crown.\n\nArms (optional), uniform details (optional), and an accessory: sword, staff, scepter or ornament.\n\nThen you'll check it, plan its metallic paint, lay out the pieces and print.",
+    body: "You'll build your nutcracker from simple shapes, from the bottom up, choosing as you go:\n\nMost parts can also start from a shape: a Turned choice, where you draw half of the part's side dot by dot and it spins round, like wood on a lathe.\n\nBase: a round, square or stepped stand, or a turned pedestal or domed stand.\n\nLegs: boots or shoes with legs on top, or turned riding boots, ankle boots or slim soldier legs.\n\nBody: a straight jacket, a box jacket or a flared coat, or a turned soldier jacket, long coat, barrel chest or king's robe.\n\nPeg joints: pegs and holes that hold the pieces together.\n\nHead: a block head, or a turned round head, tall oval or square jaw.\n\nFace: eyes, nose, mustache, and a mouth with teeth.\n\nHair: modelled hair, a beard, a pocket for fur, grooves for a 3D pen, or turned fluffy or flat-top hair.\n\nHat: a soldier's hat, a helmet or a crown, or a turned shako, busby, crown band or helmet.\n\nArms (optional), uniform details (optional), and an accessory: sword, staff, scepter or ornament.\n\nThen you'll check it, plan its metallic paint, lay out the pieces and print.",
     figure: { parts: FINISHED, caption: "About 10 in tall, built from the bottom up." },
   },
   {
@@ -1268,6 +1273,197 @@ const printSteps: LessonStep[] = [
 
 /* ---------- the lesson ---------- */
 
+/* ---------- start from a shape: turned parts (a Vase drawn dot by dot, like a lathe) ---------- */
+
+const corner = true;
+const vasesOf = (scene: LessonScene) => solids(scene).filter((part) => part.kind === "vase");
+const T = (id: string, label: string, blurb: string, dots: [number, number, boolean?][]): TurnedTemplate =>
+  ({ id, label, blurb, dots: dots.map(([r, h, c]) => (c ? { r, h, corner: c } : { r, h })) });
+
+const BASE_SHAPES = [
+  T("pedestal", "Pedestal", "A trophy-style stand with a waist.", [[2, 0], [2, 0.25, corner], [1.55, 0.45], [1.45, 0.7], [1.7, 1, corner]]),
+  T("domed", "Domed stand", "A wide stand with a soft, rounded top.", [[2, 0], [2, 0.3], [1.75, 0.65], [1.3, 0.9, corner]]),
+];
+const LEG_SHAPES = [
+  T("riding", "Riding boots", "Tall boots with a cuff at the knee.", [[0.44, 0], [0.4, 0.4], [0.43, 1.25, corner], [0.38, 1.35], [0.36, 2.75]]),
+  T("ankle", "Ankle boots", "Short boots under slim legs.", [[0.44, 0], [0.38, 0.55, corner], [0.33, 0.65], [0.34, 1.6], [0.38, 2.75]]),
+  T("slim", "Slim soldier", "Thin legs and neat shoes.", [[0.42, 0], [0.32, 0.5], [0.3, 1.5], [0.35, 2.75]]),
+];
+const BODY_SHAPES = [
+  T("jacket", "Soldier jacket", "Square shoulders, straight sides.", [[1.125, 0], [1.05, 0.6], [1, 1.5], [1.15, 2.35], [0.7, 2.75, corner]]),
+  T("coat", "Long coat", "Flares out at the hem.", [[1.3, 0], [1.15, 0.5], [0.95, 1.5], [1.05, 2.35], [0.7, 2.75, corner]]),
+  T("barrel", "Barrel chest", "Big and proud in the middle.", [[1.05, 0], [1.15, 0.7], [1.25, 1.5], [1.15, 2.3], [0.7, 2.75, corner]]),
+  T("robe", "King's robe", "Wide like a bell at the bottom.", [[1.4, 0], [1.25, 0.6], [1.05, 1.6], [1, 2.4], [0.7, 2.75, corner]]),
+];
+const HEAD_SHAPES = [
+  T("round", "Round head", "A ball-shaped head.", [[0.55, 0], [0.85, 0.4], [0.9, 1.1], [0.8, 1.8], [0.2, 2.25]]),
+  T("oval", "Tall oval", "An egg standing up.", [[0.5, 0], [0.75, 0.5], [0.8, 1.2], [0.65, 1.9], [0.2, 2.3]]),
+  T("jaw", "Square jaw", "Wide at the chin, flat on top.", [[0.75, 0], [0.85, 0.25, corner], [0.8, 0.6], [0.8, 1.9], [0.55, 2.25, corner]]),
+];
+const HAIR_SHAPES = [
+  T("fluffy", "Fluffy hair", "Puffy, like the rabbit fur on old nutcrackers.", [[0.95, 0], [1.08, 0.5], [1.02, 1.05], [0.7, 1.4], [0.2, 1.5]]),
+  T("flattop", "Flat-top hair", "Straight sides and a flat top.", [[0.95, 0], [0.98, 0.6], [0.97, 1.3, corner], [0.6, 1.5, corner]]),
+];
+const HAT_SHAPES = [
+  T("shako", "Soldier shako", "A tall hat with a brim at the bottom.", [[1.1, 0], [1.1, 0.15, corner], [0.9, 0.25, corner], [0.88, 1.8], [0.95, 2.1, corner]]),
+  T("busby", "Tall busby", "A guard's furry hat, rounded on top.", [[0.92, 0], [1, 0.6], [0.98, 1.9], [0.75, 2.45], [0.3, 2.6]]),
+  T("crown", "Crown band", "A band with a lip at the top and bottom.", [[0.95, 0], [1, 0.12, corner], [0.92, 0.2], [0.95, 0.62], [1, 0.75, corner]]),
+  T("helmet", "Helmet", "A dome with a rim.", [[1, 0], [0.98, 0.15, corner], [0.93, 0.6], [0.7, 1.05], [0.15, 1.3]]),
+];
+
+/** A copy of steps with ids of their own, for a second menu entry that shares them. */
+const renamed = (prefix: string, steps: LessonStep[]) => steps.map((step) => ({ ...step, id: `${prefix}-${step.id}` }));
+
+const turnedBases: LessonChoice[] = BASE_SHAPES.map((t) => ({
+  id: `turned-${t.id}`,
+  label: turnedLabel(t),
+  blurb: t.blurb,
+  steps: [
+    ...turnedSteps({
+      id: `base-${t.id}`, what: "base", template: t, context: [], at: { x: 0, y: 0 },
+      keep: (part) => part.h <= inches(1.5) && part.w >= inches(1.5),
+      extra: (part) => (drawnDots(part).at(-1)![0] >= inches(0.95) ? null : fail("The top of the base is too small for both boots to stand on. Drag the top dot out to a radius of at least 24 mm.")),
+    }),
+    { ...measureBase, id: `base-${t.id}-measure`, body: "Drag the Ruler onto the workplane at the edge of the base. With the base selected, the ruler shows its width and height.\n\nA stable stand is wider than the nutcracker: 3 to 5 in across. The top must be flat and wide enough for both boots.", check: needBase((base) => sizeAdvice("base", base.w, 3, 5, "about 4 in", "wide") ?? sizeAdvice("base", base.h, 0.375, 1.25, "about 1 in", "tall") ?? pass()) },
+  ],
+}));
+
+const turnedLegPlace = (t: TurnedTemplate): LessonStep => ({
+  id: `leg-${t.id}-place`,
+  title: "Stand it on the base",
+  body: "Your turned leg is the boot and the leg in one piece. Move it onto the orange outline on the left of the base: type 1/2 in as its height above the workplane (the top of the base), and -1/2 in for its left-right position.",
+  skill: "Position by typing",
+  figure: { parts: [done(BASE), turnedFigure(t, -FOOT_X, BASE_H)], caption: "The top of the leg is about 3 1/4 in up." },
+  ghost: (scene) => ghostLegs(scene, (x, floor) => [{ kind: "cylinder", x, z: 0, y: floor, w: inches(templateWidth(t)), d: inches(templateWidth(t)), h: inches(templateHeight(t)) }])?.slice(0, 1) ?? null,
+  check: needBase((base, scene) => {
+    const leg = findLegs(scene).find((part) => part.kind === "vase");
+    if (!leg) {
+      const stray = vasesOf(scene).find(turnedLeg);
+      return fail(stray ? `Lift the leg onto the base: its bottom is ${formatInches(stray.box.minY)} up and the top of the base is ${formatInches(base.box.maxY)} up. Type ${formatInches(base.box.maxY)} as its height above the workplane.` : "Draw the leg first: a turned leg about 2 3/4 in tall.");
+    }
+    if (Math.abs(Math.abs(leg.cx - base.cx) - inches(FOOT_X)) > inches(0.2)) return fail("Move the leg 1/2 in to one side of the middle of the base, onto the orange outline.");
+    return between(leg.box.maxY, inches(2.75), inches(3.75)) ? pass() : fail(`The top of your leg is ${formatInches(leg.box.maxY)} up. Aim for 3 1/4 in: drag the top dot of the leg up or down.`);
+  }),
+  success: "The leg stands on the base. Next, a mirror copy for the other side.",
+});
+
+const turnedLegs: LessonChoice[] = LEG_SHAPES.map((t) => ({
+  id: `turned-${t.id}`,
+  label: turnedLabel(t),
+  blurb: t.blurb,
+  steps: [
+    ...turnedSteps({
+      id: `leg-${t.id}`, what: "leg", template: t, context: [done(BASE)], at: { x: -FOOT_X, y: BASE_H },
+      keep: (part) => turnedLeg(part) || part.w < inches(1.6),
+      extra: (part) => (Math.min(...drawnDots(part).map(([r]) => r)) * 2 >= inches(0.4) ? null : fail("Part of the leg is too thin for the peg hole. Keep every dot at a radius of at least 5 mm.")),
+    }),
+    turnedLegPlace(t),
+    { ...legSteps[legSteps.length - 1], id: `leg-${t.id}-mirror` },
+  ],
+}));
+
+/** The body's bottom covers both legs. */
+const coversLegs = (part: Part, scene: LessonScene) => {
+  const base = findBase(scene);
+  const legs = findLegs(scene);
+  const reach = base && legs.length ? Math.max(...legs.map((leg) => Math.abs(leg.cx - base.cx) + leg.w / 2)) : inches(FOOT_X + LEG_W / 2);
+  return drawnDots(part)[0][0] >= reach - 0.5 ? null : fail(`The bottom of the jacket must cover the tops of both legs: give dot 1 a radius of at least ${Math.ceil(reach)} mm.`);
+};
+
+const turnedBodies: LessonChoice[] = BODY_SHAPES.map((t) => ({
+  id: `turned-${t.id}`,
+  label: turnedLabel(t),
+  blurb: t.blurb,
+  steps: turnedSteps({
+    id: `body-${t.id}`, what: "jacket", template: t, context: STANDING, at: { x: 0, y: LEG_TOP },
+    keep: (part) => part.w >= inches(1.4) && part.h >= inches(1.5),
+    extra: coversLegs,
+  }),
+}));
+
+const turnedHeads: LessonChoice[] = HEAD_SHAPES.map((t) => ({
+  id: `turned-${t.id}`,
+  label: turnedLabel(t),
+  blurb: t.blurb,
+  steps: turnedSteps({
+    id: `head-${t.id}`, what: "head", template: t, context: [...STANDING, done(BODY)], at: { x: 0, y: HEAD_Y },
+    keep: (part, scene) => part !== findBody(scene) && headSized(part),
+    extra: (part) => (drawnDots(part)[0][0] >= inches(0.4) ? null : fail("The bottom of the head needs a flat place to sit on the body: give dot 1 a radius of at least 10 mm.")),
+  }),
+}));
+
+/** A turned hair cap: over the head, its top just above the head's. */
+const findCap = (scene: LessonScene, head: Part) => vasesOf(scene).find((part) => part !== head && touches(part, head, 1) && part.w >= head.w && part.box.maxY >= head.box.maxY - 1 && part.box.maxY <= head.box.maxY + inches(0.15));
+
+const turnedHair: LessonChoice[] = HAIR_SHAPES.map((t) => ({
+  id: `turned-${t.id}`,
+  label: turnedLabel(t),
+  blurb: t.blurb,
+  steps: [
+    ...turnedSteps({
+      id: `hair-${t.id}`, what: "hair", template: t, context: FACE, at: { x: 0, y: HEAD_TOP + 0.0625 - templateHeight(t) },
+      keep: (part, scene) => part !== findBody(scene) && part !== findHead(scene) && part.w >= inches(1.5),
+    }),
+    {
+      id: `hair-${t.id}-place`,
+      title: "Put the hair on the head",
+      body: "Select the hair and the head and Align their centres both ways. Then lift the hair until its top is 1/16 in above the top of the head: the head is now hidden inside it.",
+      skill: "Align",
+      figure: { parts: [...TOP, turnedFigure(t, 0, HEAD_TOP + 0.0625 - templateHeight(t))] },
+      check: needHead((head, _body, scene) => {
+        const cap = findCap(scene, head);
+        if (!cap) return fail("Lift the hair over the head so its top is 1/16 in above the top of the head.");
+        return centred(cap, head) ? pass() : fail("Select the hair and the head and Align their centres both ways.");
+      }),
+    },
+    {
+      id: `hair-${t.id}-face`,
+      title: "Cut out the face",
+      body: "Now uncover the face, the way a hairdresser cuts bangs. Drag a Box and make it a Hole: 2 1/4 in wide, 1 in deep (front to back) and 2 in tall. Put it at the front of the head so its top is at the eyebrows, about 1 1/2 in above the bottom of the head, and its back edge reaches the middle of the head.\n\nSelect the hole and the hair (not the head) and press Group. The hair stays at the top, sides and back.",
+      skill: "Hole",
+      figure: { parts: [...FACE, turnedFigure(t, 0, HEAD_TOP + 0.0625 - templateHeight(t), "done"), hole({ shape: "rect", x: 0, y: HEAD_Y - 0.5, w: 2.25, h: 2 })], caption: "The grey hole cuts the hair away in front of the face." },
+      check: needHead((head, _body, scene) => {
+        const cap = vasesOf(scene).find((part) => part !== head && touches(part, head, 1) && part.w >= head.w && part.box.maxY <= head.box.maxY + inches(0.15) && part.box.maxY >= head.box.maxY - 1);
+        if (!cap) return fail("Put the hair over the head first.");
+        const cut = holes(scene).find((part) => touches(part, cap, 0) && part.cz > head.cz);
+        if (!cut) return fail("Add a Box Hole across the front of the head, from the eyebrows down.");
+        if (cut.topId !== cap.topId) return fail("Select the hole and the hair and press Group, so the hole cuts the hair.");
+        return cut.box.maxY < head.box.minY + head.h * 0.85 ? pass() : fail("Lower the hole so its top is at the eyebrows, leaving hair over the forehead.");
+      }),
+      success: "Hair at the top, sides and back, and the face shows. That's how a bob is cut too.",
+    },
+  ],
+}));
+
+const HAT_Y = HEAD_TOP - 0.25;
+const turnedHats: LessonChoice[] = HAT_SHAPES.map((t) => {
+  const steps: LessonStep[] = [
+    ...turnedSteps({
+      id: `hat-${t.id}`, what: t.id === "helmet" ? "helmet" : t.id === "crown" ? "crown" : "hat", template: t, context: FACE, at: { x: 0, y: HAT_Y },
+      keep: (part, scene) => part !== findBody(scene) && part !== findHead(scene) && part.w >= inches(1.4),
+    }),
+    hatPlace(`hat-${t.id}-place`, "Put it on the head", "Select it and the head and Align their centres both ways. Lift it so its bottom sinks 1/4 in over the top of the head.", "cylinder", templateWidth(t), templateHeight(t), `${templateWidth(t)} in`, turnedFigure(t, 0, HAT_Y)),
+  ];
+  const extras: Record<string, string[]> = { shako: ["hat-plume"], helmet: ["helmet-spike"], crown: ["crown-points", "crown-jewels"], busby: ["hat-plume"] };
+  const all = hatChoices.flatMap((choice) => choice.steps);
+  for (const id of extras[t.id] ?? []) {
+    const step = all.find((candidate) => candidate.id === id);
+    if (step) steps.push({ ...step, id: `hat-${t.id}-${id}`, figure: undefined });
+  }
+  return { id: `turned-${t.id}`, label: turnedLabel(t), blurb: t.blurb, steps };
+});
+
+/** Tall boots keep the shared leg steps; shoes get their own copies (step ids must differ); turned legs bring their own. */
+const legMenu: LessonChoice[] = [
+  ...legChoices.map((choice, index) => ({ ...choice, steps: [...choice.steps, ...(index === 0 ? legSteps : renamed(choice.id, legSteps))] })),
+  ...turnedLegs,
+];
+
+const headMenu: LessonChoice[] = [
+  { id: "block", label: "Block head", blurb: "A tall cylinder, the classic nutcracker.", steps: [headSteps[0]] },
+  ...turnedHeads,
+];
+
 const nutcracker: Lesson = {
   id: "nutcracker",
   title: "Nutcracker",
@@ -1280,8 +1476,8 @@ const nutcracker: Lesson = {
       id: "base",
       title: "Base",
       goal: "Give your nutcracker a stable stand about 4 in across and 1/2 in tall.",
-      skills: ["Resize by typing", "Align", "Group", "Measure"],
-      choices: baseChoices,
+      skills: ["Resize by typing", "Align", "Group", "Measure", "Revolve a profile"],
+      choices: [...baseChoices, ...turnedBases],
       ownWayChecks: [
         { label: "A flat stand at least 3 in wide on the workplane", check: (scene) => (findBase(scene)?.w ?? 0) >= inches(3) ? pass() : fail("Make a flat stand at least 3 in wide, standing on the workplane.") },
       ],
@@ -1290,9 +1486,8 @@ const nutcracker: Lesson = {
       id: "legs",
       title: "Legs and boots",
       goal: "Stand two matching legs, with boots or shoes, on the base, each its own piece.",
-      skills: ["Position by typing", "Resize on one axis", "Group", "Mirror"],
-      choices: legChoices,
-      after: legSteps,
+      skills: ["Position by typing", "Resize on one axis", "Group", "Mirror", "Revolve a profile"],
+      choices: legMenu,
       ownWayChecks: [
         { label: "Two matching legs with boots or shoes stand on the base", check: needLegs(() => pass()) },
         { label: "Each leg is its own piece", check: needLegs(([left, right]) => (left.topId !== right.topId ? pass() : fail("Keep each leg its own object."))) },
@@ -1303,8 +1498,8 @@ const nutcracker: Lesson = {
       id: "body",
       title: "Body",
       goal: "Stand a body about 2 1/4 in wide and 2 3/4 in tall on the legs, without grouping it to them.",
-      skills: ["Resize by typing", "Align"],
-      choices: bodyChoices,
+      skills: ["Resize by typing", "Align", "Revolve a profile"],
+      choices: [...bodyChoices, ...turnedBodies],
       after: bodyAfter,
       ownWayChecks: [
         { label: "A body sits on top of the legs", check: needLegs((legs, _base, scene) => {
@@ -1326,8 +1521,9 @@ const nutcracker: Lesson = {
       id: "head",
       title: "Head",
       goal: "Put a tall head on the body, centred and sunk in a little.",
-      skills: ["Resize by typing", "Align"],
-      steps: headSteps,
+      skills: ["Resize by typing", "Align", "Revolve a profile"],
+      choices: headMenu,
+      after: headSteps.slice(1),
       ownWayChecks: [
         { label: "A head sits on the body", check: needHead((head, body) => (touches(head, body) ? pass() : fail("The head must touch the body."))) },
         { label: "It is centred over the body", check: needHead((head, body) => (centred(head, body) ? pass() : fail("Use Align to centre it."))) },
@@ -1349,9 +1545,9 @@ const nutcracker: Lesson = {
       id: "hair",
       title: "Hair",
       goal: "Give your nutcracker hair: modelled, a beard, a pocket for fur, or grooves for a 3D pen.",
-      skills: ["Mirror", "Resize on one axis", "Hole", "Duplicate"],
+      skills: ["Mirror", "Resize on one axis", "Hole", "Duplicate", "Revolve a profile"],
       multi: true,
-      choices: hairChoices,
+      choices: [...hairChoices, ...turnedHair],
       ownWayChecks: [
         { label: "Hair, a fur pocket or pen grooves are on the head", check: needHead((head, _body, scene) => (solids(scene).some((part) => part !== head && touches(part, head, 1) && part.w >= inches(0.4) && Math.abs(part.cx - head.cx) > head.w * 0.3) || holes(scene).some((cut) => cut.topId === head.topId && cut.cz < head.cz) ? pass() : fail("Add hair at the sides or back of the head, or cut a pocket or grooves for it."))) },
         { label: "It will print", check: printable },
@@ -1361,8 +1557,8 @@ const nutcracker: Lesson = {
       id: "hat",
       title: "Hat",
       goal: "Top the head with a hat, a helmet or a crown.",
-      skills: ["Align", "Resize by typing", "Circular pattern", "Resize on one axis"],
-      choices: hatChoices,
+      skills: ["Align", "Resize by typing", "Circular pattern", "Resize on one axis", "Revolve a profile"],
+      choices: [...hatChoices, ...turnedHats],
       ownWayChecks: [
         { label: "A hat covers the top of the head", check: needHat(() => pass()) },
         { label: "It is centred on the head", check: needHat((hat, head) => (centred(hat, head) ? pass() : fail("Use Align to centre it."))) },
