@@ -34,7 +34,7 @@ export type StepCheck = (scene: LessonScene) => CheckResult;
  * bottom of the part above the workplane. "new" parts are drawn as the orange placement outline.
  */
 export type FigurePart = {
-  shape: "rect" | "ellipse" | "taper" | "dome" | "ring" | "crescent" | "line" | "tri";
+  shape: "rect" | "ellipse" | "taper" | "dome" | "ring" | "crescent" | "line" | "tri" | "profile";
   x: number;
   y: number;
   w: number;
@@ -44,6 +44,10 @@ export type FigurePart = {
   state?: "done" | "new" | "hole";
   /** Taper: the top's width. */
   topW?: number;
+  /** Profile (a turned part): the right half of its side, [radius, height above y] in inches, bottom first; drawn mirrored. */
+  profile?: [number, number][];
+  /** Profile: number the dots, for a step that places them. */
+  dots?: boolean;
 };
 
 export type StepFigure = { parts: FigurePart[]; caption?: string; /** Highest point shown, inches. */ height?: number };

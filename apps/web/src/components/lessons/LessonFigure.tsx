@@ -29,6 +29,13 @@ function partPath(part: FigurePart, toX: (x: number) => number, toY: (y: number)
       return `M${left} ${bottom}L${right} ${bottom}L${cx} ${top}Z`;
     case "line":
       return `M${cx} ${bottom}L${cx} ${top}`;
+    case "profile": {
+      // A turned part: the right half as drawn, then the same mirrored down the left.
+      const points = part.profile ?? [];
+      const right = points.map(([r, h]) => `${toX(part.x + r)} ${toY(part.y + h)}`);
+      const left = [...points].reverse().map(([r, h]) => `${toX(part.x - r)} ${toY(part.y + h)}`);
+      return `M${toX(part.x)} ${toY(part.y + (points[0]?.[1] ?? 0))}L${right.join("L")}L${left.join("L")}Z`;
+    }
     case "ring":
     case "rect":
     default:
@@ -62,7 +69,24 @@ export function LessonFigure({ figure }: { figure: StepFigure }) {
               />
             );
           }
-          return <path key={index} className={`lesson-figure-part ${state} ${part.shape}`} d={partPath(part, toX, toY)} transform={transform} />;
+          const path = <path key={index} className={`lesson-figure-part ${state} ${part.shape}`} d={partPath(part, toX, toY)} transform={transform} />;
+          if (part.shape !== "profile" || !part.dots) return path;
+          // The dots to place, numbered from the bottom, on the right half.
+          return (
+            <g key={index}>
+              {path}
+              {(part.profile ?? []).map(([r, h], dot, points) => {
+                // Two dots close together (a corner) get their numbers side by side, not on top of each other.
+                const crowded = (index: number): boolean => index > 0 && Math.abs(points[index][1] - points[index - 1][1]) < 0.2 && !crowded(index - 1);
+                return (
+                  <g key={dot}>
+                    <circle className="lesson-figure-dot" cx={toX(part.x + r)} cy={toY(part.y + h)} r={3.5} />
+                    <text className="lesson-figure-dot-label" x={toX(part.x + r) + (crowded(dot) ? 16 : 6)} y={toY(part.y + h) + 3.5}>{dot + 1}</text>
+                  </g>
+                );
+              })}
+            </g>
+          );
         })}
       </svg>
       {figure.caption ? <figcaption>{figure.caption}</figcaption> : null}
